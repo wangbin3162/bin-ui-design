@@ -1,138 +1,312 @@
 <template>
-  <div
-    class="bin-splitter-container clear-fix"
-    :class="{ 'hide-line': hideLine, 'is-active': status.active }"
-    @mouseup="onMouseUp"
-    @mousemove="onMouseMove"
-  >
-    <pane class="bin-splitter-pane splitter-left" :split="split" :style="leftStyle">
-      <slot name="left"></slot>
-    </pane>
-
-    <resizer
-      :class-name="className"
-      :style="resizerStyle"
-      :split="split"
-      @mousedown="onMouseDown"
-      @dblclick="onDblclick"
-    ></resizer>
-
-    <pane class="bin-splitter-pane splitter-right" :split="split" :style="rightStyle">
-      <slot name="right">
-        <p>type: {{ status.type }}</p>
-        <p>resizeType: {{ status.resizeType }}</p>
-        <p>active: {{ status.active }}</p>
-        <p>hasMoved: {{ status.hasMoved }}</p>
-      </slot>
-    </pane>
+  <div ref="splitRef" class="bin-split" :class="[`bin-split--${layout}`]" :style="splitStyles">
+    <slot></slot>
+    <div
+      v-if="movingIndex !== null"
+      class="bin-split__mask"
+      :class="[`is-${layout}`]"
+    ></div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
-import Resizer from './Resizer.vue'
-import Pane from './Pane.vue'
-import type { SplitProps } from './types'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  readonly,
+  ref,
+  toRef,
+  watch
+} from 'vue'
+import { addResizeListener, removeResizeListener } from '../../_utils/resize-event'
+import { splitContextKey, splitEmits } from './types'
+import { getPixelSize, getPercentSize, isPercentSize, isPixelSize } from './utils'
+
+import type { SplitPanelState, SplitProps } from './types'
 
 defineOptions({
   name: 'BSplit'
 })
 
-const emit = defineEmits(['resize'])
 const props = withDefaults(defineProps<SplitProps>(), {
-  default: 200,
-  min: 60,
-  split: 'vertical'
+  layout: 'horizontal',
+  lazy: false
 })
 
-const status = reactive({
-  active: false,
-  hasMoved: false,
-  hasResize: false, // 是否拖拽过
-  pixel: props.default,
-  type: props.split === 'vertical' ? 'width' : 'height',
-  resizeType: props.split === 'vertical' ? 'left' : 'top'
-})
+const emit = defineEmits(splitEmits)
 
-const leftStyle = computed(() => {
-  const style = props.defaultWrapStyle
-  const px = `${status.pixel}px`
-  if (style && style.length > 0) {
-    return { [status.type]: status.hasResize ? px : `${style[0]}` }
+const layout = toRef(props, 'layout')
+const lazy = toRef(props, 'lazy')
+const splitRef = ref<HTMLDivElement>()
+const containerSize = ref(0)
+const panels = ref<SplitPanelState[]>([])
+const percentSizes = ref<number[]>([])
+const movingIndex = ref<number | null>(null)
+const lazyOffset = ref(0)
+
+let cachedSizes: number[] = []
+let commitLazyUpdate = () => {}
+const collapsedCache = new Map<number, number>()
+
+const updateContainerSize = () => {
+  const element = splitRef.value
+  if (!element) return
+  containerSize.value = props.layout === 'horizontal' ? element.clientWidth : element.clientHeight
+}
+
+const registerPanel = (panel: SplitPanelState) => {
+  panels.value = [...panels.value, panel]
+  syncPanelIndexes()
+}
+
+const unregisterPanel = (uid: number) => {
+  panels.value = panels.value.filter(panel => panel.uid !== uid)
+  syncPanelIndexes()
+}
+
+const syncPanelIndexes = () => {
+  panels.value.forEach((panel, index) => {
+    panel.setIndex(index)
+  })
+}
+
+const pixelToPercent = (value: number) => {
+  if (!containerSize.value) return 0
+  return value / containerSize.value
+}
+
+const sizeToPercent = (value: string | number | undefined) => {
+  if (isPercentSize(value)) {
+    return getPercentSize(value)
   }
-  return { [status.type]: px }
-})
-const resizerStyle = computed(() => {
-  const style = props.defaultWrapStyle
-  const px = `${status.pixel}px`
-  if (style && style.length > 0) {
-    return {
-      [status.resizeType]: status.hasResize ? px : `${style[0]}`,
-      backgroundColor: props.resizerColor
+
+  if (isPixelSize(value)) {
+    return pixelToPercent(getPixelSize(value))
+  }
+
+  if (typeof value === 'number') {
+    return pixelToPercent(value)
+  }
+
+  if (typeof value === 'string') {
+    const numeric = Number(value)
+    if (!Number.isNaN(numeric)) {
+      return pixelToPercent(numeric)
     }
   }
-  return { [status.resizeType]: px, backgroundColor: props.resizerColor }
-})
-const rightStyle = computed(() => {
-  const style = props.defaultWrapStyle
-  const px = `calc(100% - ${status.pixel}px)`
-  if (style && style.length > 1) {
-    return { [status.type]: status.hasResize ? px : `${style[1]}` }
-  }
-  return { [status.type]: px }
-})
 
-const onDblclick = () => {
-  const style = props.defaultWrapStyle
-  if (style && style.length > 1) {
-    status.hasResize = false // 是否拖拽过
-    emit('resize', status.pixel)
+  return undefined
+}
+
+const getLimitSize = (value: string | number | undefined, fallback: number) => {
+  if (isPercentSize(value)) {
+    return getPercentSize(value) * containerSize.value
+  }
+
+  if (isPixelSize(value)) {
+    return getPixelSize(value)
+  }
+
+  if (typeof value === 'number') {
+    return value
+  }
+
+  if (typeof value === 'string') {
+    const numeric = Number(value)
+    return Number.isNaN(numeric) ? fallback : numeric
+  }
+
+  return fallback
+}
+
+const pxSizes = computed(() => percentSizes.value.map(size => size * containerSize.value))
+
+const normalizePercentSizes = () => {
+  const panelCount = panels.value.length
+  if (!panelCount) {
+    percentSizes.value = []
     return
   }
-  if (style && style.length === 1) {
-    if (!status.hasMoved) {
-      status.pixel = props.default
-      emit('resize', style[0])
+
+  let emptyCount = 0
+  let sizes = panels.value.map(panel => {
+    const size = sizeToPercent(panel.size)
+    if (size === undefined || !Number.isFinite(size)) {
+      emptyCount += 1
+      return undefined
     }
+
+    return size
+  })
+
+  const total = sizes.reduce((sum, size) => sum + (size ?? 0), 0)
+
+  if (total > 1 || emptyCount === 0) {
+    const scale = total === 0 ? 0 : 1 / total
+    sizes = sizes.map(size => (size === undefined ? 0 : size * scale))
+  } else {
+    const rest = (1 - total) / emptyCount
+    sizes = sizes.map(size => (size === undefined ? rest : size))
+  }
+
+  percentSizes.value = sizes as number[]
+}
+
+const applyPanelSizes = (sizes: number[]) => {
+  panels.value.forEach((panel, index) => {
+    panel.size = sizes[index]
+  })
+}
+
+const onMoveStart = (index: number) => {
+  movingIndex.value = index
+  lazyOffset.value = 0
+  cachedSizes = [...pxSizes.value]
+  emit('resizeStart', index, cachedSizes)
+}
+
+const onMoving = (index: number, offset: number) => {
+  if (!cachedSizes.length) return
+
+  const nextIndex = index + 1
+  if (nextIndex >= cachedSizes.length) return
+
+  const sizes = [...cachedSizes]
+  const startMin = getLimitSize(panels.value[index]?.min, 0)
+  const endMin = getLimitSize(panels.value[nextIndex]?.min, 0)
+  const startMax = getLimitSize(panels.value[index]?.max, containerSize.value)
+  const endMax = getLimitSize(panels.value[nextIndex]?.max, containerSize.value)
+
+  let nextOffset = offset
+
+  if (sizes[index] + nextOffset < startMin) {
+    nextOffset = startMin - sizes[index]
+  }
+
+  if (sizes[nextIndex] - nextOffset < endMin) {
+    nextOffset = sizes[nextIndex] - endMin
+  }
+
+  if (sizes[index] + nextOffset > startMax) {
+    nextOffset = startMax - sizes[index]
+  }
+
+  if (sizes[nextIndex] - nextOffset > endMax) {
+    nextOffset = sizes[nextIndex] - endMax
+  }
+
+  sizes[index] += nextOffset
+  sizes[nextIndex] -= nextOffset
+  lazyOffset.value = nextOffset
+
+  commitLazyUpdate = () => {
+    applyPanelSizes(sizes)
+    commitLazyUpdate = () => {}
+  }
+
+  if (!props.lazy) {
+    commitLazyUpdate()
+    emit('resize', index, pxSizes.value)
+  } else {
+    emit('resize', index, sizes)
   }
 }
-const onMouseDown = () => {
-  status.active = true
-  status.hasMoved = false
-}
-const onMouseUp = () => {
-  status.active = false
-}
-const onMouseMove = (e: MouseEvent) => {
-  if (e.buttons === 0) {
-    status.active = false
+
+const onMoveEnd = async (index: number) => {
+  if (props.lazy) {
+    commitLazyUpdate()
   }
-  if (status.active) {
-    status.hasResize = true
-    let offset = 0
-    let target = e.currentTarget as HTMLElement
-    if (props.split === 'vertical') {
-      while (target) {
-        offset += target.offsetLeft
-        target = target.offsetParent as HTMLElement
-      }
-    } else {
-      while (target) {
-        offset += target.offsetTop
-        target = target.offsetParent as HTMLElement
-      }
-    }
-    const currentPage = props.split === 'vertical' ? e.pageX : e.pageY
-    const targetOffset =
-      props.split === 'vertical'
-        ? (e.currentTarget as HTMLElement)?.offsetWidth
-        : (e.currentTarget as HTMLElement)?.offsetHeight
-    const px = currentPage - offset
-    if (px >= props.min && px < targetOffset - props.min) {
-      status.pixel = px
-    }
-    emit('resize', status.pixel)
-    status.hasMoved = true
-  }
+
+  movingIndex.value = null
+  lazyOffset.value = 0
+  cachedSizes = []
+  await nextTick()
+  emit('resizeEnd', index, pxSizes.value)
 }
+
+const onCollapse = (index: number, type: 'start' | 'end') => {
+  const sizes = [...pxSizes.value]
+  const currentIndex = type === 'start' ? index : index + 1
+  const targetIndex = type === 'start' ? index + 1 : index
+  const currentSize = sizes[currentIndex] ?? 0
+  const targetSize = sizes[targetIndex] ?? 0
+
+  if (currentSize !== 0 && targetSize !== 0) {
+    sizes[currentIndex] = 0
+    sizes[targetIndex] = targetSize + currentSize
+    collapsedCache.set(index, currentSize)
+  } else {
+    const total = currentSize + targetSize
+    const restoreSize = Math.min(
+      Math.max(
+        collapsedCache.get(index) ?? getLimitSize(panels.value[currentIndex]?.min, 0),
+        getLimitSize(panels.value[currentIndex]?.min, 0)
+      ),
+      total
+    )
+
+    sizes[targetIndex] = restoreSize
+    sizes[currentIndex] = total - restoreSize
+  }
+
+  applyPanelSizes(sizes)
+  emit('collapse', index, type, sizes)
+}
+
+const splitStyles = computed(() => ({
+  '--bin-split-bar-offset': props.lazy ? `${lazyOffset.value}px` : '0px'
+}))
+
+watch(
+  () => [panels.value.map(panel => panel.size), containerSize.value, props.layout],
+  () => {
+    normalizePercentSizes()
+  },
+  { deep: true, immediate: true }
+)
+
+watch(
+  () => props.lazy,
+  value => {
+    if (!value && lazyOffset.value) {
+      commitLazyUpdate()
+      lazyOffset.value = 0
+    }
+  }
+)
+
+watch(
+  () => props.layout,
+  () => {
+    nextTick(() => updateContainerSize())
+  }
+)
+
+provide(splitContextKey, {
+  layout,
+  lazy,
+  containerSize: readonly(containerSize) as typeof containerSize,
+  panels,
+  pxSizes,
+  movingIndex,
+  lazyOffset,
+  registerPanel,
+  unregisterPanel,
+  onMoveStart,
+  onMoving,
+  onMoveEnd,
+  onCollapse
+})
+
+onMounted(() => {
+  updateContainerSize()
+  addResizeListener(splitRef.value || null, updateContainerSize)
+})
+
+onBeforeUnmount(() => {
+  removeResizeListener(splitRef.value || null, updateContainerSize)
+})
 </script>

@@ -6,51 +6,86 @@ title: Split
 
 # Split
 
-Split panels can be freely resized by dragging the divider
+Split divides a container into multiple resizable areas and supports horizontal, vertical, collapsible, and lazy update layouts.
 
 ## Basic Usage
 
+When `size` is not specified, the remaining space is automatically distributed across unspecified panels.
+
 <preview path="./demo/Split/Basic.vue"></preview>
 
-## Horizontal Split
+## Vertical Layout
 
-<preview path="./demo/Split/Horizontal.vue"></preview>
+Use `layout="vertical"` to switch to a top-bottom layout.
 
-## Nestinguse
+<preview path="./demo/Split/Vertical.vue"></preview>
 
-<preview path="./demo/Split/Mixed.vue"></preview>
+## Collapsible Panels
 
-## Set Default Styles
+Set `collapsible` on a panel to quickly collapse or restore it from the split bar buttons.
 
-If default styles are set, double-clicking the divider resets to the configured default size.
+<preview path="./demo/Split/Collapsible.vue"></preview>
 
-<preview path="./demo/Split/Normal.vue"></preview>
+## Panel Size
 
-## Hidedivider
+`size` accepts numbers, `px`, or percentages. You can also read the current size with `v-model:size`.
 
-<preview path="./demo/Split/HideLine.vue"></preview>
+<preview path="./demo/Split/Size.vue"></preview>
 
-## Props
+## Lazy Update
 
-| Parameter               | Description                                                                         | Type    | Options                   | Default   |
-| ------------------ | ---------------------------------------------------------------------------- | ------- | ------------------------ | -------- |
-| split              | Split type                                                                     | String  | 'vertical', 'horizontal' | vertical |
-| min                | Minimum pixels                                                                     | Number  | —                        | 60       |
-| default            | Default percentage                                                                   | Number  | —                        | 200      |
-| default-wrap-style | Default container styles, an array that specifies the sizes of the two containers in px or percentage, applied on initialization | Array[] | —                        | —        |
-| hide-line          | Hide divider                                                               | Boolean | —                        | false    |
-| resizer-color      | Custom divider color (hide-line is ignored when custom color is set)                              | String  | —                        | —        |
-| class-name         | Custom resizer style class name                                                        | String  | —                        | —        |
+When `lazy` is enabled, only the drag bar moves during dragging. Panel sizes are committed after the drag ends.
 
-## Events
+<preview path="./demo/Split/Lazy.vue"></preview>
 
-| Event Name | Description     | Return Value  |
-| ------ | -------- | ------- |
-| resize | Reset size | percent |
+## Disable Dragging
 
-## Slot
+If either adjacent panel sets `resizable="false"`, the related split bar becomes non-draggable.
 
-| Name  | Description                                                 |
-| ----- | ---------------------------------------------------- |
-| left  | Left panel when split is vertical, top panel when horizontal |
-| right | Right panel when split is vertical, bottom panel when horizontal |
+<preview path="./demo/Split/Disabled.vue"></preview>
+
+## Multiple Panels
+
+Split supports layouts with more than two panels.
+
+<preview path="./demo/Split/Multiple.vue"></preview>
+
+## Split Props
+
+| Parameter | Description | Type | Options | Default |
+| --------- | ----------- | ---- | ------- | ------- |
+| layout | Panel layout direction | String | `'horizontal' \| 'vertical'` | horizontal |
+| lazy | Whether to enable lazy updates | Boolean | — | false |
+
+## Split Events
+
+| Event | Description | Return Value |
+| ----- | ----------- | ------------ |
+| resize-start | Triggered when dragging starts | `(index: number, sizes: number[])` |
+| resize | Triggered while dragging | `(index: number, sizes: number[])` |
+| resize-end | Triggered when dragging ends | `(index: number, sizes: number[])` |
+| collapse | Triggered when a collapse button is clicked | `(index: number, type: 'start' \| 'end', sizes: number[])` |
+
+## SplitPanel Props
+
+| Parameter | Description | Type | Default |
+| --------- | ----------- | ---- | ------- |
+| size | Panel size, supports numbers, `px`, or percentages | String / Number | — |
+| min | Minimum panel size, supports numbers, `px`, or percentages | String / Number | — |
+| max | Maximum panel size, supports numbers, `px`, or percentages | String / Number | — |
+| resizable | Whether the panel can be resized | Boolean | true |
+| collapsible | Whether collapse controls are enabled. Supports boolean or directional object | Boolean / `{ start?: boolean; end?: boolean }` | false |
+
+## SplitPanel Events
+
+| Event | Description | Return Value |
+| ----- | ----------- | ------------ |
+| update:size | Triggered when panel size changes | `(size: string \| number)` |
+
+## SplitPanel Slots
+
+| Name | Description |
+| ---- | ----------- |
+| default | Default panel content |
+| start-collapsible | Custom start-side collapse trigger |
+| end-collapsible | Custom end-side collapse trigger |

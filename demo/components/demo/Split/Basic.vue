@@ -1,12 +1,37 @@
 <template>
-  <div style="width: 100%; height: 300px; border: 1px solid #ddd">
-    <b-split>
-      <template #left>
-        <div class="left-container">左侧容器</div>
-      </template>
-      <template #right>
-        <div class="right-container">右侧容器</div>
-      </template>
-    </b-split>
-  </div>
+  <b-split class="split-demo">
+    <b-split-panel size="30%">
+      <div class="split-panel is-soft">导航区域</div>
+    </b-split-panel>
+    <b-split-panel :min="220">
+      <div class="split-panel is-warm">内容区域</div>
+    </b-split-panel>
+  </b-split>
 </template>
+
+<style scoped>
+.split-demo {
+  height: 280px;
+  border: 1px solid #e8edf4;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.split-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  color: #31415c;
+}
+
+.split-panel.is-soft {
+  background: linear-gradient(135deg, #f7fbff 0%, #eef5ff 100%);
+}
+
+.split-panel.is-warm {
+  background: linear-gradient(135deg, #fffaf2 0%, #fff3df 100%);
+}
+</style>
