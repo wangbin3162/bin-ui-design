@@ -7,6 +7,17 @@ title: 变更日志
 # CHANGELOG
 
 <div class="change-log">
+  <h2 id="0.8.2" class="version">0.8.2</h2>
+  <div class="date">2026-05-17</div>
+  <div class="type">Feats</div>
+  <p class="log-item"><i>🍀</i>重构 Split 分割面板组件，升级为 <code>b-split</code> + <code>b-split-panel</code> 复合用法，支持多面板、垂直布局、折叠、面板尺寸约束与延迟更新</p>
+  <div class="type">Update</div>
+  <p class="log-item"><i>🛠️</i>优化 Split 拖拽交互、尺寸同步、折叠恢复和事件回调行为</p>
+  <p class="log-item"><i>🛠️</i>补充 Split 组件测试覆盖，验证拖拽、折叠、禁用拖拽和延迟更新场景</p>
+  <div class="type">Doc</div>
+  <p class="log-item"><i>📖</i>更新 Split 组件中英文文档与示例，新增基础用法、垂直布局、折叠、面板大小、延迟更新、禁用拖拽和多面板示例</p>
+</div>
+<div class="change-log">
   <h2 id="0.8.1" class="version">0.8.1</h2>
   <div class="date">2026-05-16</div>
   <div class="type">Feats</div>

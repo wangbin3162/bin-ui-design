@@ -7,6 +7,17 @@ title: Changelog
 # CHANGELOG
 
 <div class="change-log">
+  <h2 id="0.8.2" class="version">0.8.2</h2>
+  <div class="date">2026-05-17</div>
+  <div class="type">Feats</div>
+  <p class="log-item"><i>🍀</i>Refactor Split into the new <code>b-split</code> + <code>b-split-panel</code> compound API with support for multiple panels, vertical layout, collapse controls, panel size constraints, and lazy updates</p>
+  <div class="type">Update</div>
+  <p class="log-item"><i>🛠️</i>Improve Split dragging behavior, size synchronization, collapse restore behavior, and resize event callbacks</p>
+  <p class="log-item"><i>🛠️</i>Add Split test coverage for dragging, collapse, disabled dragging, and lazy update scenarios</p>
+  <div class="type">Doc</div>
+  <p class="log-item"><i>📖</i>Update the Chinese and English Split documentation and demos, including basic usage, vertical layout, collapsible panels, panel size, lazy updates, disabled dragging, and multi-panel examples</p>
+</div>
+<div class="change-log">
   <h2 id="0.8.1" class="version">0.8.1</h2>
   <div class="date">2026-05-16</div>
   <div class="type">Feats</div>
