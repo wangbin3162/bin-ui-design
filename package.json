@@ -1,6 +1,6 @@
 {
   "name": "bin-ui-design",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "keywords": [
     "bin-ui-design",
     "bin-ui-next",
@@ -28,7 +28,13 @@
       "types": "./dist/@types/src/index.d.ts",
       "import": "./es/src/index.mjs",
       "require": "./lib/src/index.js"
-    }
+    },
+    "./dist/styles/*": "./dist/styles/*",
+    "./styles/*": "./dist/styles/*",
+    "./components/*": "./dist/styles/components/*",
+    "./es/*": "./es/*",
+    "./lib/*": "./lib/*",
+    "./package.json": "./package.json"
   },
   "sideEffects": [
     "*.css",

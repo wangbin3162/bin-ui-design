@@ -63,16 +63,11 @@ async function runVersion(level: VersionLevel | undefined) {
   await runCommand('npm', ['version', level, '--no-git-tag-version'])
 
   const pkg = await readPackageJson()
+  const branch = await getCurrentBranch()
 
   await runBuildAndPack(pkg)
 
-  console.log('')
-  console.log(`版本已更新到 v${pkg.version}`)
-  console.log('下一步：')
-  console.log('1. 更新中英文 changelog（如需要）')
-  console.log('2. git add -A && git commit -m "release: v<version>"')
-  console.log(`3. git tag v${pkg.version}`)
-  console.log('4. git push origin <branch> && git push origin --tags')
+  printVersionNextSteps(pkg.version, branch)
 }
 
 async function runManualPublish() {
@@ -152,10 +147,7 @@ async function ensureVersionIsUnpublished(pkg: PackageLike) {
 
   if (result.code !== 0) {
     throw new Error(
-      [
-        `校验 npm 版本是否已发布时失败：${spec}`,
-        output.trim() || '未知错误'
-      ].join('\n')
+      [`校验 npm 版本是否已发布时失败：${spec}`, output.trim() || '未知错误'].join('\n')
     )
   }
 }
@@ -175,7 +167,9 @@ function ensureCiTagMatchesVersion(pkg: PackageLike) {
   const expectedTag = `v${pkg.version}`
 
   if (tag !== expectedTag) {
-    throw new Error(`当前 tag 为 ${tag ?? 'undefined'}，但 package.json 版本要求 tag 为 ${expectedTag}`)
+    throw new Error(
+      `当前 tag 为 ${tag ?? 'undefined'}，但 package.json 版本要求 tag 为 ${expectedTag}`
+    )
   }
 }
 
@@ -183,10 +177,47 @@ function isVersionLevel(value: string): value is VersionLevel {
   return value === 'patch' || value === 'minor' || value === 'major'
 }
 
+async function getCurrentBranch() {
+  const result = await runCommand('git', ['branch', '--show-current'], {
+    capture: true,
+    allowFailure: true,
+    timeoutMs: 10_000
+  })
+
+  const branch = result.stdout.trim()
+  return branch || 'HEAD'
+}
+
 async function readPackageJson() {
   const packageJsonPath = resolve(root, 'package.json')
   const raw = await readFile(packageJsonPath, 'utf-8')
   return JSON.parse(raw) as PackageLike
+}
+
+function printVersionNextSteps(version: string, branch: string) {
+  const tag = `v${version}`
+  const pushBranchCommand =
+    branch === 'HEAD' ? 'git push origin <current-branch>' : `git push origin ${branch}`
+
+  console.log('')
+  console.log(`版本已更新到 ${tag}`)
+  console.log('')
+  console.log('建议按下面步骤继续，命令已替换为当前版本和当前分支，可直接复制：')
+  console.log('')
+  console.log(`# 1. 更新中英文 changelog`)
+  console.log(`# 2. 提交版本变更`)
+  console.log('git add -A')
+  console.log(`git commit -m "release: ${tag}"`)
+  console.log('')
+  console.log(`# 3. 打 tag`)
+  console.log(`git tag ${tag}`)
+  console.log('')
+  console.log(`# 4. 推送分支和 tag`)
+  console.log(pushBranchCommand)
+  console.log(`git push origin ${tag}`)
+  console.log('')
+  console.log(`# 5. 手动发布 npm`)
+  console.log('pnpm release:publish')
 }
 
 async function runCommand(

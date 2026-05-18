@@ -7,6 +7,13 @@ title: Changelog
 # CHANGELOG
 
 <div class="change-log">
+  <h2 id="0.8.3" class="version">0.8.3</h2>
+  <div class="date">2026-05-18</div>
+  <div class="type">Update</div>
+  <p class="log-item"><i>🛠️</i>Fix published package subpath exports so <code>dist/styles</code> and per-component style assets can be imported correctly</p>
+  <p class="log-item"><i>🛠️</i>Fix font asset corruption during style builds by copying font files in binary mode, preventing <code>iconfont</code> decode failures</p>
+</div>
+<div class="change-log">
   <h2 id="0.8.2" class="version">0.8.2</h2>
   <div class="date">2026-05-17</div>
   <div class="type">Feats</div>

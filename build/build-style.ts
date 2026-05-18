@@ -7,7 +7,8 @@ import cleanCSS from 'gulp-clean-css'
 import { compRoot, styleRoot, output } from './util-path.ts'
 
 // 复制字体包
-const copyFonts = () => src(`${styleRoot}/fonts/**`).pipe(dest(`${output}/fonts`))
+// Keep font assets in binary mode, otherwise gulp may transcode bytes and corrupt them.
+const copyFonts = () => src(`${styleRoot}/fonts/**`, { encoding: false }).pipe(dest(`${output}/fonts`))
 
 /**
  * 全量打包

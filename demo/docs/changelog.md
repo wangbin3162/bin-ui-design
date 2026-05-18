@@ -7,6 +7,13 @@ title: 变更日志
 # CHANGELOG
 
 <div class="change-log">
+  <h2 id="0.8.3" class="version">0.8.3</h2>
+  <div class="date">2026-05-18</div>
+  <div class="type">Update</div>
+  <p class="log-item"><i>🛠️</i>修复包发布后的子路径导出配置，支持按需引入 <code>dist/styles</code> 与组件样式资源</p>
+  <p class="log-item"><i>🛠️</i>修复样式构建时字体文件复制被文本编码污染的问题，避免 <code>iconfont</code> 字体解码失败</p>
+</div>
+<div class="change-log">
   <h2 id="0.8.2" class="version">0.8.2</h2>
   <div class="date">2026-05-17</div>
   <div class="type">Feats</div>
