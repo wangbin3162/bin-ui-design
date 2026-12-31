@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import dts from 'vite-plugin-dts'
+import { declarationDirs, rewriteDeclarationImports } from './build/declaration-imports.ts'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -14,8 +15,11 @@ export default defineConfig({
     vue(),
     vueJsx(),
     dts({
-      outDirs: ['es', 'lib', 'dist/@types'],
-      tsconfigPath: resolve(__dirname, 'tsconfig.app.json')
+      outDirs: declarationDirs,
+      tsconfigPath: resolve(__dirname, 'tsconfig.app.json'),
+      // Include SFCs with plain JS scripts (ContextMenu, Submenu) in declaration emit.
+      compilerOptions: { allowJs: true, allowImportingTsExtensions: true },
+      beforeWriteFile: rewriteDeclarationImports
     })
   ],
   resolve: {
